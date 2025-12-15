@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT Nexus | Complaint Management System</title>
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Font Awesome -->
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:'Inter',sans-serif;
+}
+
+body{
+    background:#020617;
+    color:#e5e7eb;
+}
+
+/* NAVBAR */
+.navbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 60px;
+    position:sticky;
+    top:0;
+    background:rgba(2,6,23,0.85);
+    backdrop-filter:blur(12px);
+    z-index:100;
+}
+
+.logo{
+    font-size:1.6rem;
+    font-weight:800;
+    color:#38bdf8;
+}
+
+.nav-links a{
+    margin-left:25px;
+    text-decoration:none;
+    color:#cbd5e1;
+    font-weight:500;
+}
+
+.nav-links a:hover{
+    color:#38bdf8;
+}
+
+.btn-primary{
+    padding:12px 26px;
+    background:linear-gradient(135deg,#38bdf8,#0ea5e9);
+    color:#020617;
+    border-radius:30px;
+    text-decoration:none;
+    font-weight:600;
+}
+
+/* HERO */
+.hero{
+    min-height:90vh;
+    display:flex;
+    align-items:center;
+    padding:60px;
+    background:radial-gradient(circle at top,#0f172a,#020617);
+}
+
+.hero-content{
+    max-width:650px;
+}
+
+.hero h1{
+    font-size:3.5rem;
+    font-weight:800;
+    line-height:1.2;
+}
+
+.hero h1 span{
+    color:#38bdf8;
+}
+
+.hero p{
+    margin:25px 0;
+    font-size:1.15rem;
+    color:#cbd5e1;
+    line-height:1.7;
+}
+
+.hero-buttons a{
+    margin-right:15px;
+}
+
+.btn-outline{
+    padding:12px 26px;
+    border:2px solid #38bdf8;
+    color:#38bdf8;
+    border-radius:30px;
+    text-decoration:none;
+    font-weight:600;
+}
+
+/* FEATURES */
+.section{
+    padding:90px 60px;
+}
+
+.section-title{
+    text-align:center;
+    margin-bottom:60px;
+}
+
+.section-title h2{
+    font-size:2.5rem;
+    font-weight:800;
+}
+
+.section-title p{
+    margin-top:12px;
+    color:#94a3b8;
+}
+
+.feature-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:30px;
+}
+
+.feature-card{
+    background:rgba(15,23,42,0.85);
+    border-radius:22px;
+    padding:35px;
+    text-align:center;
+    box-shadow:0 20px 40px rgba(0,0,0,0.35);
+    transition:transform 0.3s;
+}
+
+.feature-card:hover{
+    transform:translateY(-8px);
+}
+
+.feature-card i{
+    font-size:2.6rem;
+    color:#38bdf8;
+    margin-bottom:18px;
+}
+
+.feature-card h3{
+    margin-bottom:12px;
+    font-size:1.25rem;
+}
+
+.feature-card p{
+    color:#cbd5e1;
+    font-size:0.95rem;
+}
+
+/* WORKFLOW */
+.workflow{
+    background:#020617;
+}
+
+.workflow-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(240px,1fr));
+    gap:30px;
+    text-align:center;
+}
+
+.step{
+    padding:30px;
+}
+
+.step span{
+    display:inline-block;
+    width:55px;
+    height:55px;
+    border-radius:50%;
+    background:#38bdf8;
+    color:#020617;
+    font-weight:800;
+    line-height:55px;
+    margin-bottom:15px;
+}
+
+/* CTA */
+.cta{
+    background:linear-gradient(135deg,#38bdf8,#0ea5e9);
+    color:#020617;
+    text-align:center;
+    padding:80px 40px;
+}
+
+.cta h2{
+    font-size:2.6rem;
+    font-weight:800;
+}
+
+.cta p{
+    margin:15px 0 30px;
+    font-size:1.1rem;
+}
+
+.cta a{
+    background:#020617;
+    color:#38bdf8;
+}
+
+/* FOOTER */
+footer{
+    background:#020617;
+    padding:50px 60px;
+    border-top:1px solid #1e293b;
+}
+
+.footer-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:30px;
+}
+
+footer h4{
+    color:#e5e7eb;
+    margin-bottom:12px;
+}
+
+footer a{
+    display:block;
+    text-decoration:none;
+    color:#94a3b8;
+    margin-bottom:8px;
+    font-size:0.9rem;
+}
+
+footer a:hover{
+    color:#38bdf8;
+}
+
+.footer-bottom{
+    text-align:center;
+    margin-top:40px;
+    color:#64748b;
+    font-size:0.85rem;
+}
+
+@media(max-width:768px){
+    .hero h1{font-size:2.5rem;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+    <div class="logo">IT NEXUS</div>
+    <div class="nav-links">
+        <a href="#">Home</a>
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="login.html" class="btn-primary">Login</a>
+    </div>
+</div>
+
+<!-- HERO -->
+<section class="hero">
+    <div class="hero-content">
+        <h1>Smart <span>Complaint Management</span><br>for IT Enterprises</h1>
+        <p>
+            IT Nexus is a secure, centralized, and intelligent complaint management
+            system designed to streamline issue reporting, tracking, and resolution
+            within modern IT-driven organizations.
+        </p>
+        <div class="hero-buttons">
+            <a href="login.html" class="btn-primary">Get Started</a>
+            <a href="#features" class="btn-outline">Explore Features</a>
+        </div>
+    </div>
+</section>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+<div class="section-title">
+    <h2>Powerful Features</h2>
+    <p>Everything you need to manage complaints efficiently</p>
+</div>
+
+<div class="feature-grid">
+    <div class="feature-card">
+        <i class="fas fa-pen"></i>
+        <h3>Easy Complaint Submission</h3>
+        <p>Users can register complaints quickly using a simple and intuitive interface.</p>
+    </div>
+    <div class="feature-card">
+        <i class="fas fa-chart-line"></i>
+        <h3>Real-Time Tracking</h3>
+        <p>Track complaint progress transparently from submission to resolution.</p>
+    </div>
+    <div class="feature-card">
+        <i class="fas fa-user-shield"></i>
+        <h3>Secure Authentication</h3>
+        <p>JWT-based login ensures role-based access and data protection.</p>
+    </div>
+    <div class="feature-card">
+        <i class="fas fa-cogs"></i>
+        <h3>Admin Dashboard</h3>
+        <p>Admins can manage, assign, and resolve complaints efficiently.</p>
+    </div>
+</div>
+</section>
+
+<!-- WORKFLOW -->
+<section class="section workflow" id="workflow">
+<div class="section-title">
+    <h2>How IT Nexus Works</h2>
+    <p>A simple and structured complaint workflow</p>
+</div>
+
+<div class="workflow-grid">
+    <div class="step">
+        <span>1</span>
+        <h3>Submit</h3>
+        <p>User submits a complaint through the portal.</p>
+    </div>
+    <div class="step">
+        <span>2</span>
+        <h3>Process</h3>
+        <p>Admin reviews and assigns the complaint.</p>
+    </div>
+    <div class="step">
+        <span>3</span>
+        <h3>Resolve</h3>
+        <p>Complaint is resolved and status is updated.</p>
+    </div>
+</div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+    <h2>Ready to Simplify Complaint Management?</h2>
+    <p>Start using IT Nexus today and experience faster resolutions.</p>
+    <a href="login.html" class="btn-primary">Create Account</a>
+</section>
+
+<!-- FOOTER -->
+<footer>
+<div class="footer-grid">
+    <div>
+        <h4>IT Nexus</h4>
+        <p style="color:#94a3b8;font-size:0.9rem;">
+            A modern complaint management system for IT organizations.
+        </p>
+    </div>
+    <div>
+        <h4>Product</h4>
+        <a href="#">Features</a>
+        <a href="#">Security</a>
+        <a href="#">Enterprise</a>
+    </div>
+    <div>
+        <h4>Company</h4>
+        <a href="#">About</a>
+        <a href="#">Internship</a>
+        <a href="#">Contact</a>
+    </div>
+    <div>
+        <h4>Support</h4>
+        <a href="#">Help Center</a>
+        <a href="#">Documentation</a>
+        <a href="#">FAQ</a>
+    </div>
+</div>
+
+<div class="footer-bottom">
+    © 2025 IT Nexus – Complaint Management System. All Rights Reserved.
+</div>
+</footer>
+
+</body>
+</html>

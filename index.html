@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT NEXUS | Enterprise Solution</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        
+        /* Glassmorphism Utilities for cards in light mode */
+        .glass {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        /* Glassmorphism Utilities for cards in dark mode */
+        .dark .glass {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Custom Scrollbar (better UX in dark/light mode) */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+    </style>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        // Custom IT NEXUS brand color (Blue/Purple)
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 900: '#312e81' },
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0f172a] dark:text-slate-100 transition-colors duration-300 selection:bg-brand-500 selection:text-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        // --- ICONS ---
+        const Icon = ({ name, size = 20, className }) => {
+            // Re-render icons after component mount/update
+            React.useEffect(() => { lucide.createIcons(); }, [name]); 
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        // --- MOCK DATA ---
+        // Data is saved to localStorage on first load, or restored thereafter.
+        const DEFAULT_USERS = [
+            { id: 1, name: "Admin User", email: "admin@nexus.com", password: "admin123", role: "admin", department: "IT Operations", phone: "+1 234 567 890", avatar: "https://ui-avatars.com/api/?name=Admin&background=4f46e5&color=fff" },
+            { id: 2, name: "Sarah Jenkins", email: "user@nexus.com", password: "user123", role: "user", department: "HR", phone: "+1 987 654 321", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80" }
+        ];
+
+        const DEFAULT_TICKETS = [
+            { id: 1001, title: "Server Latency Spike", category: "Network", priority: "Critical", status: "In Progress", description: "Main server response time > 2000ms. Check firewall logs.", createdBy: "admin@nexus.com", createdDate: "2023-11-01" },
+            { id: 1002, title: "Printer jammed on 3rd Floor", category: "Hardware", priority: "Low", status: "Pending", description: "Paper jam error code E04. Tried power cycling, no luck.", createdBy: "user@nexus.com", createdDate: "2023-11-02" },
+            { id: 1003, title: "Adobe License Expiry", category: "Software", priority: "Medium", status: "Resolved", description: "Need renewal for creative cloud suite. Affects 5 users.", createdBy: "user@nexus.com", createdDate: "2023-10-25" }
+        ];
+
+        // --- STATE MANAGEMENT ---
+        const AppContext = createContext();
+
+        const AppProvider = ({ children }) => {
+            // LocalStorage Helpers
+            const get = (k, d) => {
+                try {
+                    return JSON.parse(localStorage.getItem(k) || JSON.stringify(d));
+                } catch (e) {
+                    console.error("Error reading localStorage key:", k, e);
+                    return d;
+                }
+            };
+            const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+            const [user, setUser] = useState(get('nexus_user', null));
+            const [allUsers, setAllUsers] = useState(get('nexus_all_users', DEFAULT_USERS));
+            const [tickets, setTickets] = useState(get('nexus_tickets', DEFAULT_TICKETS));
+            const [darkMode, setDarkMode] = useState(false);
+            const [toast, setToast] = useState(null);
+
+            // Dark Mode Effect
+            useEffect(() => { 
+                document.documentElement.classList.toggle('dark', darkMode); 
+            }, [darkMode]);
+
+            // Persistence Effects
+            useEffect(() => set('nexus_tickets', tickets), [tickets]);
+            useEffect(() => set('nexus_all_users', allUsers), [allUsers]);
+            useEffect(() => set('nexus_user', user), [user]);
+
+            // Actions
+            const showToast = (msg, type = 'success') => {
+                setToast({ msg, type });
+                setTimeout(() => setToast(null), 3000);
+            };
+
+            const login = (email, pass) => {
+                const found = allUsers.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pass);
+                if (found) {
+                    setUser(found);
+                    showToast(`Welcome back, ${found.name}`);
+                    return true;
+                }
+                showToast("Invalid credentials", "error");
+                return false;
+            };
+
+            const register = (name, email, pass) => {
+                if (allUsers.find(u => u.email === email)) {
+                    showToast("Email already exists", "error");
+                    return false;
+                }
+                const newUser = {
+                    id: Date.now(),
+                    name, email, password: pass,
+                    role: 'user',
+                    department: 'New Hire',
+                    phone: '',
+                    avatar: `https://ui-avatars.com/api/?name=${name.replace(' ', '+')}&background=random`
+                };
+                setAllUsers([...allUsers, newUser]);
+                showToast("Account created successfully!");
+                return true;
+            };
+
+            const updateUserProfile = (updatedData) => {
+                const updatedUser = { ...user, ...updatedData };
+                setUser(updatedUser);
+                setAllUsers(allUsers.map(u => u.id === user.id ? updatedUser : u));
+                showToast("Profile updated successfully");
+            };
+
+            const createTicket = (ticket) => {
+                const newTicket = { 
+                    ...ticket, 
+                    id: Math.floor(1000 + Math.random() * 9000), 
+                    status: 'Pending', 
+                    createdBy: user.email, 
+                    createdDate: new Date().toISOString().split('T')[0] 
+                };
+                setTickets([newTicket, ...tickets]);
+                showToast(`Ticket #${newTicket.id} created successfully`);
+            };
+
+            const updateTicketStatus = (id, status) => {
+                setTickets(tickets.map(t => t.id === id ? { ...t, status } : t));
+                showToast(`Ticket #${id} status updated to ${status}`);
+            };
+            
+            const updateTicketDetails = (updatedTicket) => {
+                setTickets(tickets.map(t => t.id === updatedTicket.id ? updatedTicket : t));
+                showToast(`Ticket #${updatedTicket.id} details updated`);
+            };
+
+            return (
+                <AppContext.Provider value={{ 
+                    user, allUsers, tickets, 
+                    login, register, logout: () => setUser(null), 
+                    updateUserProfile, createTicket, updateTicketStatus, updateTicketDetails,
+                    darkMode, setDarkMode, toast 
+                }}>
+                    {children}
+                </AppContext.Provider>
+            );
+        };
+
+        // --- SMALL COMPONENTS ---
+
+        const Toast = ({ message, type }) => (
+            <motion.div 
+                initial={{ opacity: 0, y: 50, scale: 0.9 }} 
+                animate={{ opacity: 1, y: 0, scale: 1 }} 
+                exit={{ opacity: 0, y: 20, scale: 0.9 }}
+                className={`fixed bottom-6 right-6 px-6 py-4 rounded-xl shadow-2xl flex items-center gap-3 z-50 backdrop-blur-md border ${
+                    type === 'error' 
+                    ? 'bg-red-500/90 text-white border-red-400' 
+                    : 'bg-slate-900/90 text-white border-slate-700'
+                }`}
+            >
+                <Icon name={type === 'error' ? 'alert-octagon' : 'check-circle-2'} className="text-white" />
+                <span className="font-medium">{message}</span>
+            </motion.div>
+        );
+
+        const StatusBadge = ({ status }) => {
+            const colors = {
+                'Pending': 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
+                'In Progress': 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400',
+                'Resolved': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400'
+            };
+            return (
+                <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 w-fit ${colors[status]}`}>
+                    <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
+                    {status}
+                </span>
+            );
+        };
+
+        const StatCard = ({ title, value, icon, trend }) => (
+            <motion.div whileHover={{ y: -5 }} className="glass p-6 rounded-2xl shadow-sm dark:bg-slate-800">
+                <div className="flex justify-between items-start mb-4">
+                    <div className="p-3 rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-900/30 dark:text-brand-400">
+                        <Icon name={icon} size={24} />
+                    </div>
+                    {trend && <span className="text-emerald-500 text-xs font-bold bg-emerald-50 dark:bg-emerald-900/20 px-2 py-1 rounded-lg">+{trend}%</span>}
+                </div>
+                <h3 className="text-slate-500 dark:text-slate-400 text-sm font-medium">{title}</h3>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white mt-1">{value}</p>
+            </motion.div>
+        );
+
+        // --- Ticket Modal (Create / Edit / Details / History) ---
+
+        const TicketModal = ({ ticket, onClose, isAdmin, createTicket, updateTicketStatus, updateTicketDetails, isNew, setTicketData }) => {
+            const { user, showToast } = useContext(AppContext);
+            // If it's a new ticket, start in edit mode (true). Otherwise, start in view mode (false).
+            const [editMode, setEditMode] = useState(isNew);
+            const [formData, setFormData] = useState(isNew ? ticket : { ...ticket });
+            
+            // Mock History for Demonstration purposes
+            const mockHistory = [
+                { date: ticket.createdDate + ' 10:00', action: `Ticket created by ${ticket.createdBy}.` },
+                { date: ticket.createdDate + ' 14:30', action: 'Status changed to In Progress by Admin.' },
+                { date: '2025-12-12 09:00', action: 'Issue description updated by ticket owner.' },
+                { date: '2025-12-13 11:00', action: 'Assigned to Maintenance Team.' },
+            ];
+            
+            const isOwner = user.email === ticket.createdBy;
+            // Can edit if in editMode AND is Admin OR is the ticket owner
+            const canEdit = editMode && (isAdmin || isOwner);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (isNew) {
+                    createTicket(formData);
+                } else {
+                    // Update global state with the changes
+                    updateTicketDetails(formData); 
+                }
+                setEditMode(false);
+                onClose();
+            };
+
+            const handleStatusChange = (status) => {
+                updateTicketStatus(ticket.id, status);
+                setFormData(prev => ({...prev, status: status})); // Update local form data instantly
+            };
+
+            const isResolved = formData.status === 'Resolved';
+            
+            // Only non-admin users (owners) can edit open tickets.
+            const isEditableByOwner = isOwner && !isResolved; 
+
+            return (
+                <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+                    onClick={onClose}
+                >
+                    <motion.div
+                        initial={{ scale: 0.9, y: 50 }}
+                        animate={{ scale: 1, y: 0 }}
+                        exit={{ scale: 0.9, y: 50 }}
+                        className="glass w-full max-w-4xl max-h-[90vh] overflow-hidden rounded-2xl shadow-2xl dark:bg-slate-900 flex flex-col"
+                        onClick={e => e.stopPropagation()}
+                    >
+                        <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center sticky top-0 bg-inherit z-10">
+                            <h3 className="text-xl font-bold">{isNew ? 'Create New Ticket' : `#${ticket.id}: ${ticket.title}`}</h3>
+                            <div className="flex gap-2 items-center">
+                                {!isNew && !editMode && (isAdmin || isEditableByOwner) && (
+                                    <button onClick={() => setEditMode(true)} className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-700 shadow-lg shadow-brand-500/25">
+                                        <Icon name="pencil" size={16} className="inline mr-1" /> Edit
+                                    </button>
+                                )}
+                                <button onClick={onClose} className="p-2 rounded-full text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700"><Icon name="x" size={20} /></button>
+                            </div>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            {/* LEFT COLUMN: Details / Edit Form */}
+                            <div className="lg:col-span-2 space-y-4">
+                                <h4 className="text-lg font-semibold border-b pb-2 mb-4 dark:text-white">{canEdit ? 'Edit Details' : 'Ticket Information'}</h4>
+                                
+                                {/* Title */}
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">Subject</label>
+                                    <input 
+                                        disabled={!canEdit}
+                                        type="text" 
+                                        required
+                                        value={formData.title} 
+                                        onChange={e => setFormData({...formData, title: e.target.value})}
+                                        className={`w-full p-3 rounded-lg border dark:bg-slate-800 ${canEdit ? 'border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-brand-500' : 'border-transparent disabled:opacity-100 disabled:text-slate-900 dark:disabled:text-white'}`}
+                                    />
+                                </div>
+                                
+                                {/* Description */}
+                                <div>
+                                    <label className="block text-sm font-medium mb-1">Description</label>
+                                    <textarea 
+                                        disabled={!canEdit}
+                                        required
+                                        value={formData.description} 
+                                        onChange={e => setFormData({...formData, description: e.target.value})}
+                                        rows="4" 
+                                        className={`w-full p-3 rounded-lg border dark:bg-slate-800 ${canEdit ? 'border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-brand-500' : 'border-transparent disabled:opacity-100 disabled:text-slate-900 dark:disabled:text-white'}`}
+                                    ></textarea>
+                                </div>
+                                
+                                {/* Category & Priority Row */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">Category</label>
+                                        <select 
+                                            disabled={!canEdit}
+                                            value={formData.category}
+                                            onChange={e => setFormData({...formData, category: e.target.value})}
+                                            className={`w-full p-3 rounded-lg border dark:bg-slate-800 ${canEdit ? 'border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-brand-500' : 'border-transparent disabled:opacity-100 disabled:text-slate-900 dark:disabled:text-white'}`}
+                                        >
+                                            <option>Hardware</option>
+                                            <option>Software</option>
+                                            <option>Network</option>
+                                            <option>Access</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium mb-1">Priority</label>
+                                        <select 
+                                            disabled={!canEdit}
+                                            value={formData.priority}
+                                            onChange={e => setFormData({...formData, priority: e.target.value})}
+                                            className={`w-full p-3 rounded-lg border dark:bg-slate-800 ${canEdit ? 'border-slate-300 dark:border-slate-700 focus:ring-2 focus:ring-brand-500' : 'border-transparent disabled:opacity-100 disabled:text-slate-900 dark:disabled:text-white'}`}
+                                        >
+                                            <option>Low</option>
+                                            <option>Medium</option>
+                                            <option>Critical</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {(isNew || canEdit) && (
+                                    <div className="pt-4">
+                                        <button type="submit" className="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3 rounded-xl shadow-lg shadow-brand-500/30 transition-all">
+                                            {isNew ? 'Submit New Ticket' : 'Save Ticket Changes'}
+                                        </button>
+                                        {!isNew && <button type="button" onClick={() => setEditMode(false)} className="w-full mt-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 py-2 rounded-xl">Cancel Edit</button>}
+                                    </div>
+                                )}
+                            </div>
+                            
+                            {/* RIGHT COLUMN: History & Metadata */}
+                            <div className="lg:col-span-1 space-y-6">
+                                <div className="p-4 rounded-xl dark:bg-slate-800 bg-slate-100">
+                                    <h4 className="font-semibold text-slate-600 dark:text-slate-400 mb-3 flex items-center gap-2"><Icon name="info" size={18} /> Status & Details</h4>
+                                    <p className="text-sm">Status: <StatusBadge status={formData.status} /></p>
+                                    <p className="text-sm mt-1">Created: {ticket.createdDate}</p>
+                                    <p className="text-sm mt-1">Reported by: <span className="font-semibold text-slate-900 dark:text-white">{ticket.createdBy}</span></p>
+
+                                    {/* Admin Status Controls */}
+                                    {isAdmin && !isNew && (
+                                        <div className="mt-4 border-t pt-3 border-slate-200 dark:border-slate-700">
+                                            <label className="block text-xs uppercase font-bold text-slate-500 mb-1">Admin Status Update</label>
+                                            <select 
+                                                value={formData.status}
+                                                onChange={(e) => handleStatusChange(e.target.value)}
+                                                className="w-full text-sm border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-700 rounded-lg py-1 px-2 focus:ring-brand-500 focus:border-brand-500"
+                                            >
+                                                <option value="Pending">Pending</option>
+                                                <option value="In Progress">In Progress</option>
+                                                <option value="Resolved">Resolved</option>
+                                            </select>
+                                        </div>
+                                    )}
+                                </div>
+                                
+                                {/* History Log */}
+                                {!isNew && (
+                                    <div className="p-4 rounded-xl dark:bg-slate-800 bg-slate-100">
+                                        <h4 className="font-semibold text-slate-600 dark:text-slate-400 mb-4 flex items-center gap-2"><Icon name="clock" size={18} /> History Log</h4>
+                                        <div className="space-y-4 max-h-48 overflow-y-auto pr-2">
+                                            {mockHistory.map((h, index) => (
+                                                <div key={index} className="relative pl-6">
+                                                    <div className="absolute top-0 left-0 h-full w-0.5 bg-slate-300 dark:bg-slate-700"></div>
+                                                    <div className="absolute left-0 top-0 w-3 h-3 rounded-full bg-brand-500 ring-4 ring-slate-100 dark:ring-slate-800"></div>
+                                                    <p className="text-xs text-slate-500">{h.date}</p>
+                                                    <p className="text-sm font-medium">{h.action}</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </form>
+                    </motion.div>
+                </motion.div>
+            );
+        };
+
+
+        // --- PAGES ---
+
+        const AuthPage = () => {
+            const { login, register } = useContext(AppContext);
+            const [isLogin, setIsLogin] = useState(true);
+            const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (isLogin) login(formData.email, formData.password);
+                else if(register(formData.name, formData.email, formData.password)) setIsLogin(true);
+            };
+
+            return (
+                <div className="min-h-screen flex bg-slate-50 dark:bg-[#0f172a]">
+                    {/* Brand Section */}
+                    <div className="hidden lg:flex w-1/2 bg-brand-600 relative overflow-hidden items-center justify-center p-12">
+                        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&q=80')] bg-cover bg-center opacity-20 mix-blend-overlay"></div>
+                        <div className="relative z-10 text-white max-w-lg">
+                            <div className="mb-6 inline-flex p-3 bg-white/10 backdrop-blur-lg rounded-2xl border border-white/20">
+                                <Icon name="cpu" size={32} />
+                            </div>
+                            <h1 className="text-5xl font-bold mb-6 leading-tight">Empower Your IT Infrastructure.</h1>
+                            <p className="text-brand-100 text-lg leading-relaxed">Join IT NEXUS today to streamline support, manage assets, and resolve issues faster than ever before.</p>
+                        </div>
+                    </div>
+
+                    {/* Form Section */}
+                    <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
+                        <div className="w-full max-w-md space-y-8">
+                            <div className="text-center lg:text-left">
+                                <h2 className="text-3xl font-bold text-slate-900 dark:text-white">
+                                    {isLogin ? 'Welcome back' : 'Create an account'}
+                                </h2>
+                                <p className="mt-2 text-slate-500">
+                                    {isLogin ? 'Please enter your details.' : 'Get started with your free account.'}
+                                </p>
+                            </div>
+
+                            <form onSubmit={handleSubmit} className="space-y-5">
+                                {!isLogin && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Full Name</label>
+                                        <input type="text" required className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-brand-500 outline-none transition" placeholder="John Doe"
+                                            value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
+                                    </div>
+                                )}
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email Address</label>
+                                    <input type="email" required className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-brand-500 outline-none transition" placeholder="name@company.com"
+                                        value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
+                                    <input type="password" required className="w-full px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-brand-500 outline-none transition" placeholder="••••••••"
+                                        value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                                </div>
+
+                                <button type="submit" className="w-full bg-brand-600 hover:bg-brand-700 text-white font-semibold py-3.5 rounded-xl shadow-lg shadow-brand-500/30 transition-all transform hover:scale-[1.02]">
+                                    {isLogin ? 'Sign In' : 'Create Account'}
+                                </button>
+                            </form>
+
+                            <div className="text-center text-sm">
+                                <span className="text-slate-500">{isLogin ? "Don't have an account?" : "Already have an account?"}</span>
+                                <button onClick={() => setIsLogin(!isLogin)} className="ml-1 font-semibold text-brand-600 hover:underline">
+                                    {isLogin ? 'Sign up' : 'Log in'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ProfilePage = () => {
+            const { user, updateUserProfile } = useContext(AppContext);
+            const [isEditing, setIsEditing] = useState(false);
+            const [editData, setEditData] = useState({ ...user });
+
+            const handleSave = () => {
+                updateUserProfile(editData);
+                setIsEditing(false);
+            };
+
+            return (
+                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
+                    {/* Cover Photo */}
+                    <div className="h-48 rounded-3xl bg-gradient-to-r from-brand-600 to-purple-600 relative overflow-hidden">
+                        <div className="absolute inset-0 bg-black/10"></div>
+                    </div>
+
+                    <div className="px-6 relative">
+                        {/* Avatar & Header */}
+                        <div className="flex flex-col md:flex-row items-end md:items-end -mt-16 mb-6 gap-6">
+                            <div className="relative">
+                                <img src={user.avatar} className="w-32 h-32 rounded-2xl border-4 border-white dark:border-[#0f172a] shadow-xl bg-white" />
+                                <button className="absolute bottom-2 right-2 bg-slate-900 text-white p-2 rounded-lg shadow hover:bg-black"><Icon name="camera" size={16} /></button>
+                            </div>
+                            <div className="flex-1 pb-2">
+                                <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{user.name}</h1>
+                                <p className="text-slate-500 dark:text-slate-400 font-medium">{user.department} • {user.role === 'admin' ? 'Administrator' : 'Employee'}</p>
+                            </div>
+                            <div className="pb-2">
+                                {!isEditing ? (
+                                    <button onClick={() => { setIsEditing(true); setEditData({...user}); }} className="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-4 py-2 rounded-lg font-medium hover:bg-slate-50 transition">
+                                        <Icon name="pencil" size={16} /> Edit Profile
+                                    </button>
+                                ) : (
+                                    <div className="flex gap-2">
+                                        <button onClick={() => setIsEditing(false)} className="px-4 py-2 rounded-lg font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+                                        <button onClick={handleSave} className="bg-brand-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-brand-700 shadow-lg shadow-brand-500/25">Save Changes</button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Details Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div className="glass p-8 rounded-2xl dark:bg-slate-800">
+                                <h3 className="text-lg font-bold mb-6 flex items-center gap-2 dark:text-white">
+                                    <Icon name="user" className="text-brand-500" /> Personal Information
+                                </h3>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Full Name</label>
+                                        <input disabled={!isEditing} value={editData.name} onChange={e => setEditData({...editData, name: e.target.value})} className="w-full bg-transparent border-b border-slate-200 dark:border-slate-700 py-2 text-slate-900 dark:text-white focus:border-brand-500 outline-none disabled:border-transparent" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Email</label>
+                                        <input disabled value={editData.email} className="w-full bg-transparent border-b border-transparent py-2 text-slate-500 cursor-not-allowed" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Phone</label>
+                                        <input disabled={!isEditing} value={editData.phone} onChange={e => setEditData({...editData, phone: e.target.value})} className="w-full bg-transparent border-b border-slate-200 dark:border-slate-700 py-2 text-slate-900 dark:text-white focus:border-brand-500 outline-none disabled:border-transparent" placeholder="+1..." />
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="glass p-8 rounded-2xl dark:bg-slate-800">
+                                <h3 className="text-lg font-bold mb-6 flex items-center gap-2 dark:text-white">
+                                    <Icon name="briefcase" className="text-brand-500" /> Job Details
+                                </h3>
+                                <div className="space-y-4">
+                                    <div>
+                                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Department</label>
+                                        <input disabled={!isEditing} value={editData.department} onChange={e => setEditData({...editData, department: e.target.value})} className="w-full bg-transparent border-b border-slate-200 dark:border-slate-700 py-2 text-slate-900 dark:text-white focus:border-brand-500 outline-none disabled:border-transparent" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs uppercase font-bold text-slate-400 mb-1">Role</label>
+                                        <span className="inline-block mt-2 px-3 py-1 bg-slate-100 dark:bg-slate-700 rounded text-sm font-medium capitalize">{user.role}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+            );
+        };
+
+        const Dashboard = () => {
+            const { user, allUsers, tickets, createTicket, updateTicketStatus, updateTicketDetails, logout, darkMode, setDarkMode } = useContext(AppContext);
+            const [view, setView] = useState('home');
+            const [modalOpen, setModalOpen] = useState(false);
+            const [activeTicket, setActiveTicket] = useState(null);
+
+            // Utility to find user details
+            const getUserByEmail = (email) => allUsers.find(u => u.email === email) || { name: 'Unknown', department: 'N/A' };
+
+            // Calculate Tickets based on role
+            const isAdmin = user.role === 'admin';
+            const userTickets = tickets.filter(t => t.createdBy === user.email);
+            // Sort to show newest first
+            const displayTickets = (isAdmin ? tickets : userTickets).sort((a, b) => b.id - a.id);
+            
+            const stats = {
+                total: displayTickets.length,
+                pending: displayTickets.filter(t => t.status === 'Pending').length,
+                inProgress: displayTickets.filter(t => t.status === 'In Progress').length,
+                resolved: displayTickets.filter(t => t.status === 'Resolved').length,
+                critical: displayTickets.filter(t => t.priority === 'Critical').length
+            };
+
+            // Function to handle modal opening for New or Edit
+            const handleNewTicket = () => {
+                setActiveTicket({ title: '', category: 'Hardware', priority: 'Medium', description: '' });
+                setModalOpen(true);
+            };
+
+            const handleViewTicket = (t) => {
+                setActiveTicket(t);
+                setModalOpen(true);
+            };
+
+            // Modal closure logic
+            const handleModalClose = () => {
+                setModalOpen(false);
+                setActiveTicket(null);
+            };
+
+            return (
+                <div className="flex h-screen overflow-hidden">
+                    {/* Sidebar */}
+                    <div className="w-20 lg:w-64 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 flex flex-col justify-between transition-all duration-300 z-20">
+                        <div>
+                            <div className="h-20 flex items-center justify-center lg:justify-start lg:px-6 border-b border-slate-100 dark:border-slate-700">
+                                <div className="w-10 h-10 bg-brand-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                                    <Icon name="cpu" size={24} />
+                                </div>
+                                <span className="hidden lg:block ml-3 font-bold text-xl text-slate-800 dark:text-white tracking-tight">IT NEXUS</span>
+                            </div>
+                            <nav className="p-4 space-y-2 mt-4">
+                                <button onClick={() => setView('home')} className={`w-full flex items-center p-3 rounded-xl transition-all ${view === 'home' ? 'bg-brand-50 text-brand-600 dark:bg-brand-900/20 dark:text-brand-400' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
+                                    <Icon name="layout-dashboard" size={20} />
+                                    <span className="hidden lg:block ml-3 font-medium">Dashboard</span>
+                                </button>
+                                <button onClick={() => setView('profile')} className={`w-full flex items-center p-3 rounded-xl transition-all ${view === 'profile' ? 'bg-brand-50 text-brand-600 dark:bg-brand-900/20 dark:text-brand-400' : 'text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-700'}`}>
+                                    <Icon name="user" size={20} />
+                                    <span className="hidden lg:block ml-3 font-medium">My Profile</span>
+                                </button>
+                                {!isAdmin && (
+                                    <button onClick={handleNewTicket} className="w-full flex items-center p-3 rounded-xl text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20 transition-all">
+                                        <Icon name="plus-circle" size={20} />
+                                        <span className="hidden lg:block ml-3 font-medium">Create Ticket</span>
+                                    </button>
+                                )}
+                            </nav>
+                        </div>
+                        <div className="p-4 border-t border-slate-100 dark:border-slate-700">
+                             <button onClick={logout} className="w-full flex items-center p-3 rounded-xl text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">
+                                <Icon name="log-out" size={20} />
+                                <span className="hidden lg:block ml-3 font-medium">Sign Out</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Main Content */}
+                    <div className="flex-1 flex flex-col min-w-0 bg-slate-50 dark:bg-[#0f172a] transition-colors relative">
+                        {/* Topbar */}
+                        <header className="h-20 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 flex items-center justify-between px-8 sticky top-0 z-10">
+                            <h2 className="text-xl font-bold text-slate-800 dark:text-white capitalize">
+                                {view === 'home' ? (isAdmin ? 'Admin Dashboard' : 'My Dashboard') : 'User Profile'}
+                            </h2>
+                            <div className="flex items-center gap-4">
+                                <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition text-slate-600 dark:text-slate-300">
+                                    <Icon name={darkMode ? 'sun' : 'moon'} size={20} />
+                                </button>
+                                <div className="flex items-center gap-3 pl-4 border-l border-slate-200 dark:border-slate-600 cursor-pointer" onClick={() => setView('profile')}>
+                                    <div className="text-right hidden sm:block">
+                                        <p className="text-sm font-bold text-slate-900 dark:text-white">{user.name}</p>
+                                        <p className="text-xs text-slate-500 capitalize">{user.role}</p>
+                                    </div>
+                                    <img src={user.avatar} className="w-10 h-10 rounded-xl bg-slate-200" />
+                                </div>
+                            </div>
+                        </header>
+
+                        {/* Page Content */}
+                        <main className="flex-1 overflow-y-auto p-6 lg:p-10">
+                            {view === 'profile' ? <ProfilePage /> : (
+                                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
+                                    {/* Stats Grid */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                                        <StatCard title="Total Tickets" value={stats.total} icon="layers" trend="12" />
+                                        <StatCard title="In Progress" value={stats.inProgress} icon="loader" />
+                                        <StatCard title="Resolved" value={stats.resolved} icon="check-circle" />
+                                        <StatCard title="Critical Issues" value={stats.critical} icon="alert-triangle" />
+                                    </div>
+
+                                    {/* Table Section */}
+                                    <div className="glass rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 dark:bg-slate-800">
+                                        <div className="p-6 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center">
+                                            <h3 className="font-bold text-lg dark:text-white">Recent Tickets</h3>
+                                            {!isAdmin && <button onClick={handleNewTicket} className="bg-brand-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-brand-700 shadow-lg shadow-brand-500/25">New Ticket</button>}
+                                        </div>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left">
+                                                <thead className="bg-slate-50/50 dark:bg-slate-700/30 text-slate-500 dark:text-slate-400 text-xs uppercase font-semibold">
+                                                    <tr>
+                                                        <th className="px-6 py-4">ID</th>
+                                                        <th className="px-6 py-4">Subject</th>
+                                                        {isAdmin && <th className="px-6 py-4">Submitted By</th>} 
+                                                        <th className="px-6 py-4">Category</th>
+                                                        <th className="px-6 py-4">Priority</th>
+                                                        <th className="px-6 py-4">Status</th>
+                                                        <th className="px-6 py-4 text-right">Date</th>
+                                                        <th className="px-6 py-4 text-right">Actions</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                                                    {displayTickets.length === 0 ? (
+                                                        <tr><td colSpan={isAdmin ? "8" : "7"} className="p-8 text-center text-slate-500">No tickets found.</td></tr>
+                                                    ) : displayTickets.map(t => {
+                                                        const creator = getUserByEmail(t.createdBy);
+                                                        const priorityColor = t.priority === 'Critical' ? 'text-red-500' : t.priority === 'Medium' ? 'text-amber-500' : 'text-emerald-500';
+
+                                                        return (
+                                                            <tr key={t.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition-colors">
+                                                                <td className="px-6 py-4 text-slate-400 font-mono text-sm">#{t.id}</td>
+                                                                <td className="px-6 py-4 font-semibold max-w-xs truncate">{t.title}</td>
+
+                                                                {/* ADMIN-ONLY: Show User Details */}
+                                                                {isAdmin && (
+                                                                    <td className="px-6 py-4 text-sm">
+                                                                        <p className="font-medium text-slate-700 dark:text-slate-200">{creator.name}</p>
+                                                                        <p className="text-xs text-slate-500">{creator.department}</p>
+                                                                    </td>
+                                                                )}
+
+                                                                <td className="px-6 py-4 text-sm">{t.category}</td>
+                                                                <td className={`px-6 py-4 text-sm font-semibold ${priorityColor}`}>{t.priority}</td>
+                                                                <td className="px-6 py-4"><StatusBadge status={t.status} /></td>
+                                                                <td className="px-6 py-4 text-right text-sm text-slate-500">{t.createdDate}</td>
+                                                                
+                                                                {/* ACTIONS COLUMN */}
+                                                                <td className="px-6 py-4 text-right">
+                                                                    <div className="flex justify-end gap-2 items-center">
+                                                                        {/* Admin Status Dropdown */}
+                                                                        {isAdmin && (
+                                                                            <select 
+                                                                                value={t.status}
+                                                                                onChange={(e) => updateTicketStatus(t.id, e.target.value)}
+                                                                                className="text-sm border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-700 rounded-lg py-1 px-2 focus:ring-brand-500 focus:border-brand-500"
+                                                                            >
+                                                                                <option value="Pending">Pending</option>
+                                                                                <option value="In Progress">In Progress</option>
+                                                                                <option value="Resolved">Resolved</option>
+                                                                            </select>
+                                                                        )}
+                                                                        {/* View/Edit Button - accessible to all */}
+                                                                        <button 
+                                                                            onClick={() => handleViewTicket(t)} 
+                                                                            className="p-2 rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"
+                                                                            title="View Details / Edit"
+                                                                        >
+                                                                            <Icon name="eye" size={16} />
+                                                                        </button>
+                                                                    </div>
+                                                                </td>
+                                                            </tr>
+                                                        );
+                                                    })}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </main>
+                        {/* Modal for New Ticket and Editing */}
+                        <AnimatePresence>
+                            {modalOpen && activeTicket && (
+                                <TicketModal 
+                                    ticket={activeTicket} 
+                                    setTicketData={setActiveTicket} 
+                                    onClose={handleModalClose}
+                                    isAdmin={isAdmin}
+                                    createTicket={createTicket}
+                                    updateTicketStatus={updateTicketStatus}
+                                    updateTicketDetails={updateTicketDetails}
+                                    isNew={!activeTicket.id}
+                                />
+                            )}
+                        </AnimatePresence>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP ROUTER ---
+
+        const App = () => {
+            const { user, toast } = useContext(AppContext);
+            
+            return (
+                <>
+                    <AnimatePresence>
+                        {toast && <Toast message={toast.msg} type={toast.type} />}
+                    </AnimatePresence>
+                    {user ? <Dashboard /> : <AuthPage />}
+                </>
+            );
+        };
+
+        // --- RENDER ---
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AppProvider><App /></AppProvider>);
+    </script>
+</body>
+</html>
