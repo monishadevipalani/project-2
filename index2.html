@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT NEXUS | Enterprise Service Desk</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        
+        .bg-mesh {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
+            background: radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                        radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                        radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            background-size: 200% 200%;
+            animation: gradient-move 15s ease infinite;
+        }
+        @keyframes gradient-move { 0% { background-position: 0% 50% } 50% { background-position: 100% 50% } 100% { background-position: 0% 50% } }
+
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        .glass-input {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        .glass-input:focus { border-color: #6366f1; outline: none; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 10px; }
+    </style>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { extend: { colors: { primary: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' } } } }
+        }
+    </script>
+</head>
+<body class="antialiased selection:bg-primary-500 selection:text-white">
+    
+    <div class="bg-mesh"></div>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, createContext, useContext, useMemo } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        const Icon = ({ name, size = 20, className }) => {
+            React.useEffect(() => { lucide.createIcons(); }, [name]); 
+            return <i data-lucide={name} width={size} height={size} className={className}></i>;
+        };
+
+        const DEFAULT_USERS = [
+            { id: 1, name: "Admin User", email: "admin@nexus.com", password: "admin123", role: "admin", department: "IT Operations", phone: "+1 234 567 890", avatar: "https://ui-avatars.com/api/?name=Admin&background=6366f1&color=fff" },
+            { id: 2, name: "Sarah Jenkins", email: "user@nexus.com", password: "user123", role: "user", department: "HR", phone: "+1 987 654 321", avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80" }
+        ];
+
+        const DEFAULT_TICKETS = [
+            { id: 1001, title: "Server Latency Spike", category: "Network", priority: "Critical", status: "In Progress", description: "Main server response time > 2000ms. Check firewall logs.", createdBy: "admin@nexus.com", createdDate: "2023-11-01" },
+            { id: 1002, title: "Printer jammed on 3rd Floor", category: "Hardware", priority: "Low", status: "Pending", description: "Paper jam error code E04. Tried power cycling, no luck.", createdBy: "user@nexus.com", createdDate: "2023-11-02" },
+            { id: 1003, title: "Adobe License Expiry", category: "Software", priority: "Medium", status: "Resolved", description: "Need renewal for creative cloud suite. Affects 5 users.", createdBy: "user@nexus.com", createdDate: "2023-10-25" }
+        ];
+
+        const AppContext = createContext();
+
+        const AppProvider = ({ children }) => {
+            const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || JSON.stringify(d)); } catch (e) { return d; } };
+            const set = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+            const [user, setUser] = useState(get('nexus_user', null));
+            const [allUsers, setAllUsers] = useState(get('nexus_all_users', DEFAULT_USERS));
+            const [tickets, setTickets] = useState(get('nexus_tickets', DEFAULT_TICKETS));
+            const [toast, setToast] = useState(null);
+
+            useEffect(() => set('nexus_tickets', tickets), [tickets]);
+            useEffect(() => set('nexus_all_users', allUsers), [allUsers]);
+            useEffect(() => set('nexus_user', user), [user]);
+
+            const showToast = (msg, type = 'success') => { setToast({ msg, type }); setTimeout(() => setToast(null), 3000); };
+
+            const login = (email, pass) => {
+                const found = allUsers.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === pass);
+                if (found) { setUser(found); showToast(`Welcome back, ${found.name}`); return true; }
+                showToast("Invalid credentials", "error"); return false;
+            };
+
+            const register = (name, email, pass) => {
+                if (allUsers.find(u => u.email === email)) { showToast("Email already exists", "error"); return false; }
+                const newUser = { id: Date.now(), name, email, password: pass, role: 'user', department: 'New Hire', avatar: `https://ui-avatars.com/api/?name=${name.replace(' ', '+')}&background=random` };
+                setAllUsers([...allUsers, newUser]); showToast("Account created successfully!"); return true;
+            };
+
+            const updateUserProfile = (d) => {
+                const u = { ...user, ...d }; setUser(u);
+                setAllUsers(allUsers.map(au => au.id === user.id ? u : au)); showToast("Profile updated");
+            };
+
+            const createTicket = (t) => {
+                const nt = { ...t, id: Math.floor(1000 + Math.random() * 9000), status: 'Pending', createdBy: user.email, createdDate: new Date().toISOString().split('T')[0] };
+                setTickets([nt, ...tickets]); showToast("Ticket created");
+            };
+
+            const updateTicketDetails = (ut) => { setTickets(tickets.map(t => t.id === ut.id ? ut : t)); showToast("Ticket updated"); };
+            const updateTicketStatus = (id, s) => { setTickets(tickets.map(t => t.id === id ? { ...t, status: s } : t)); showToast(`Status updated to ${s}`); };
+
+            // EXPOSE allUsers HERE so Admin can see details
+            return (
+                <AppContext.Provider value={{ user, allUsers, tickets, login, register, logout: () => setUser(null), updateUserProfile, createTicket, updateTicketStatus, updateTicketDetails, toast }}>
+                    {children}
+                </AppContext.Provider>
+            );
+        };
+
+        const Toast = ({ message, type }) => (
+            <motion.div initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}
+                className={`fixed bottom-6 right-6 px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3 z-50 backdrop-blur-xl border ${type === 'error' ? 'bg-red-500/20 border-red-500/50 text-red-100' : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-100'}`}
+            >
+                <Icon name={type === 'error' ? 'alert-circle' : 'check-circle'} /> <span className="font-medium">{message}</span>
+            </motion.div>
+        );
+
+        const StatusBadge = ({ status }) => {
+            const styles = { 'Pending': 'bg-amber-500/10 text-amber-300 border-amber-500/20', 'In Progress': 'bg-blue-500/10 text-blue-300 border-blue-500/20', 'Resolved': 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20' };
+            return <span className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-2 border ${styles[status]}`}><span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse"></span> {status}</span>;
+        };
+
+        const StatCard = ({ title, value, icon, subtext }) => (
+            <motion.div whileHover={{ y: -5 }} className="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity transform group-hover:scale-110"><Icon name={icon} size={80} /></div>
+                <div className="flex justify-between items-start mb-4 relative z-10"><div className="p-3 rounded-xl bg-gradient-to-br from-primary-500/20 to-primary-600/10 text-primary-300 border border-primary-500/20"><Icon name={icon} size={24} /></div></div>
+                <h3 className="text-slate-400 text-sm font-medium">{title}</h3><p className="text-3xl font-bold text-white mt-1 tracking-tight">{value}</p>
+                {subtext && <p className="text-xs text-slate-500 mt-2">{subtext}</p>}
+            </motion.div>
+        );
+
+        // --- UPDATED TICKET CARD ---
+        const TicketCard = ({ ticket, onClick, isAdmin, creator }) => {
+            const priorityColors = { 'Low': 'border-emerald-500', 'Medium': 'border-amber-500', 'Critical': 'border-red-500' };
+            return (
+                <motion.div onClick={() => onClick(ticket)} layout whileHover={{ scale: 1.02, backgroundColor: 'rgba(51, 65, 85, 0.5)' }} className={`glass-panel p-5 rounded-2xl cursor-pointer group border-l-4 ${priorityColors[ticket.priority]}`}>
+                    <div className="flex justify-between items-start mb-3">
+                        <StatusBadge status={ticket.status} />
+                        <span className="text-xs font-mono text-slate-500">#{ticket.id}</span>
+                    </div>
+                    <h3 className="text-lg font-bold text-white mb-2 line-clamp-1 group-hover:text-primary-400 transition-colors">{ticket.title}</h3>
+                    <p className="text-sm text-slate-400 line-clamp-2 mb-4">{ticket.description}</p>
+                    <div className="flex items-center justify-between text-xs text-slate-500 border-t border-slate-700/50 pt-3">
+                        {/* ADMIN VIEW: Show Creator Name in the list */}
+                        {isAdmin && creator ? (
+                            <div className="flex items-center gap-2 text-primary-300">
+                                <Icon name="user" size={14} /> {creator.name}
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-2">
+                                <Icon name={ticket.category === 'Hardware' ? 'monitor' : 'code-2'} size={14} /> {ticket.category}
+                            </div>
+                        )}
+                        <span>{ticket.createdDate}</span>
+                    </div>
+                </motion.div>
+            );
+        };
+
+        // --- AUTH COMPONENT ---
+        const AuthPage = () => {
+            const { login, register } = useContext(AppContext);
+            const [isLogin, setIsLogin] = useState(true);
+            const [formData, setFormData] = useState({ name: '', email: '', password: '' });
+            const handleSubmit = (e) => { e.preventDefault(); isLogin ? login(formData.email, formData.password) : register(formData.name, formData.email, formData.password) && setIsLogin(true); };
+
+            return (
+                <div className="min-h-screen flex items-center justify-center p-6">
+                    <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel w-full max-w-4xl grid lg:grid-cols-2 rounded-3xl overflow-hidden shadow-2xl">
+                        <div className="hidden lg:flex flex-col justify-center p-12 bg-gradient-to-br from-primary-900/50 to-primary-600/20 relative">
+                            <div className="relative z-10">
+                                <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-primary-500 to-fuchsia-500 flex items-center justify-center mb-8 shadow-lg shadow-primary-500/30"><Icon name="cpu" size={32} className="text-white" /></div>
+                                <h1 className="text-4xl font-bold text-white mb-4">IT NEXUS</h1>
+                                <p className="text-primary-200 text-lg">Enterprise Service Desk. Streamline support and resolve chaos.</p>
+                            </div>
+                        </div>
+                        <div className="p-10 flex flex-col justify-center bg-dark-900/50">
+                            <h2 className="text-3xl font-bold text-white mb-2">{isLogin ? 'Welcome Back' : 'Join the Team'}</h2>
+                            <form onSubmit={handleSubmit} className="space-y-5 mt-8">
+                                {!isLogin && <input type="text" required className="glass-input w-full px-4 py-3 rounded-xl" placeholder="Full Name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />}
+                                <input type="email" required className="glass-input w-full px-4 py-3 rounded-xl" placeholder="Email" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} />
+                                <input type="password" required className="glass-input w-full px-4 py-3 rounded-xl" placeholder="Password" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} />
+                                <button className="w-full py-4 bg-gradient-to-r from-primary-600 to-primary-500 rounded-xl font-bold text-white shadow-lg mt-4">{isLogin ? 'Sign In' : 'Create Account'}</button>
+                            </form>
+                            <p className="text-center mt-6 text-slate-400 text-sm">
+                                <button onClick={() => setIsLogin(!isLogin)} className="text-primary-400 font-semibold hover:underline">{isLogin ? "Create Account" : "Sign In"}</button>
+                            </p>
+                        </div>
+                    </motion.div>
+                </div>
+            );
+        };
+
+        // --- DASHBOARD COMPONENT ---
+        const Dashboard = () => {
+            const { user, allUsers, tickets, createTicket, updateTicketStatus, updateTicketDetails, logout } = useContext(AppContext);
+            const [view, setView] = useState('dashboard');
+            const [filter, setFilter] = useState({ search: '', status: 'All' });
+            const [modalTicket, setModalTicket] = useState(null);
+            const [isNew, setIsNew] = useState(false);
+            const isAdmin = user.role === 'admin';
+
+            const filtered = useMemo(() => {
+                let res = isAdmin ? tickets : tickets.filter(t => t.createdBy === user.email);
+                if (filter.status !== 'All') res = res.filter(t => t.status === filter.status);
+                if (filter.search) res = res.filter(t => t.title.toLowerCase().includes(filter.search.toLowerCase()) || t.id.toString().includes(filter.search));
+                return res;
+            }, [tickets, filter, user]);
+
+            const openModal = (t = null) => { setModalTicket(t || { title: '', description: '', category: 'Hardware', priority: 'Medium' }); setIsNew(!t); };
+
+            return (
+                <div className="min-h-screen flex flex-col lg:flex-row">
+                    <nav className="lg:w-20 glass-panel lg:h-[95vh] lg:my-auto lg:ml-4 rounded-2xl flex lg:flex-col items-center justify-between p-4 lg:py-8 sticky top-0 z-40 lg:fixed">
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary-500 to-fuchsia-600 flex items-center justify-center"><Icon name="cpu" size={20} className="text-white" /></div>
+                        <div className="flex lg:flex-col gap-6">
+                            <button onClick={() => setView('dashboard')} className={`p-3 rounded-xl transition-all ${view === 'dashboard' ? 'bg-primary-500/20 text-primary-300' : 'text-slate-400 hover:text-white'}`}><Icon name="layout-grid" /></button>
+                            <button onClick={() => setView('profile')} className={`p-3 rounded-xl transition-all ${view === 'profile' ? 'bg-primary-500/20 text-primary-300' : 'text-slate-400 hover:text-white'}`}><Icon name="user" /></button>
+                        </div>
+                        <button onClick={logout} className="p-3 text-slate-400 hover:text-red-400"><Icon name="log-out" /></button>
+                    </nav>
+
+                    <main className="flex-1 p-6 lg:p-10 lg:ml-24 max-w-7xl mx-auto w-full">
+                        <header className="flex justify-between items-center mb-10">
+                            <div><h1 className="text-2xl font-bold text-white">Hello, {user.name}</h1><p className="text-slate-400 text-sm">Welcome to your command center.</p></div>
+                            <img src={user.avatar} className="w-10 h-10 rounded-full border-2 border-primary-500/50" />
+                        </header>
+
+                        {view === 'dashboard' ? (
+                            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-8">
+                                <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-slate-800/30 p-2 rounded-2xl border border-slate-700/50">
+                                    <input type="text" placeholder="Search tickets..." className="glass-input w-full md:w-96 px-4 py-3 rounded-xl" onChange={e => setFilter({...filter, search: e.target.value})} />
+                                    <div className="flex gap-3 w-full md:w-auto p-1">
+                                        <select className="glass-input px-4 py-2.5 rounded-xl text-sm" onChange={e => setFilter({...filter, status: e.target.value})}><option value="All">All Status</option><option value="Pending">Pending</option><option value="In Progress">In Progress</option><option value="Resolved">Resolved</option></select>
+                                        <button onClick={() => openModal()} className="bg-primary-600 text-white px-6 py-2.5 rounded-xl font-semibold flex items-center gap-2 whitespace-nowrap"><Icon name="plus" size={18} /> New Ticket</button>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                                    <AnimatePresence>
+                                        {filtered.map(t => {
+                                            const creator = allUsers.find(u => u.email === t.createdBy);
+                                            return <TicketCard key={t.id} ticket={t} onClick={openModal} isAdmin={isAdmin} creator={creator} />
+                                        })}
+                                    </AnimatePresence>
+                                </div>
+                            </motion.div>
+                        ) : <ProfileView user={user} />}
+                    </main>
+
+                    <AnimatePresence>
+                        {modalTicket && (
+                            <TicketModal ticket={modalTicket} isNew={isNew} onClose={() => setModalTicket(null)} 
+                                user={user} isAdmin={isAdmin} allUsers={allUsers}
+                                actions={{ create: createTicket, updateStatus: updateTicketStatus, updateDetails: updateTicketDetails }} 
+                            />
+                        )}
+                    </AnimatePresence>
+                </div>
+            );
+        };
+
+        const ProfileView = ({ user }) => (
+            <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="glass-panel p-8 rounded-3xl max-w-2xl mx-auto">
+                <div className="flex items-center gap-6 mb-8"><img src={user.avatar} className="w-24 h-24 rounded-full border-4 border-primary-500/20" /><div><h2 className="text-2xl font-bold text-white">{user.name}</h2><span className="px-3 py-1 rounded-full bg-primary-500/20 text-primary-300 text-xs font-mono uppercase">{user.role}</span></div></div>
+                <div className="grid grid-cols-2 gap-4"><div className="p-4 rounded-xl bg-slate-800/50"><label className="text-xs text-slate-500 uppercase">Department</label><p className="text-white">{user.department}</p></div><div className="p-4 rounded-xl bg-slate-800/50"><label className="text-xs text-slate-500 uppercase">Email</label><p className="text-white">{user.email}</p></div></div>
+            </motion.div>
+        );
+
+        // --- UPDATED TICKET MODAL ---
+        const TicketModal = ({ ticket, isNew, onClose, user, isAdmin, allUsers, actions }) => {
+            const [form, setForm] = useState({ ...ticket });
+            const [editMode, setEditMode] = useState(isNew);
+            const isOwner = user.email === ticket.createdBy;
+            const canEdit = isNew || (editMode && (isAdmin || (isOwner && ticket.status !== 'Resolved')));
+            
+            // FIND CREATOR DETAILS for Admin
+            const creator = !isNew ? allUsers.find(u => u.email === ticket.createdBy) : null;
+
+            const handleSubmit = (e) => { e.preventDefault(); isNew ? actions.create(form) : actions.updateDetails(form); onClose(); };
+
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" onClick={onClose}>
+                    <motion.div initial={{ y: 50, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 50, opacity: 0 }} className="glass-panel w-full max-w-2xl rounded-3xl overflow-hidden shadow-2xl bg-[#0f172a]" onClick={e => e.stopPropagation()}>
+                        <div className="p-6 border-b border-slate-700 flex justify-between items-center bg-slate-800/30">
+                            <h2 className="text-xl font-bold text-white">{isNew ? 'New Ticket' : `Ticket #${ticket.id}`}</h2>
+                            <button onClick={onClose} className="text-slate-400 hover:text-white"><Icon name="x" /></button>
+                        </div>
+                        <div className="p-8 max-h-[80vh] overflow-y-auto">
+                            
+                            {/* --- ADMIN FEATURE: REPORTER PROFILE --- */}
+                            {isAdmin && creator && !isNew && (
+                                <div className="mb-6 p-4 rounded-xl bg-gradient-to-r from-slate-800 to-slate-800/50 border border-slate-700 flex items-center gap-4">
+                                    <img src={creator.avatar} className="w-12 h-12 rounded-full border border-slate-500" />
+                                    <div>
+                                        <p className="text-xs font-bold text-primary-400 uppercase tracking-wider mb-0.5">Reported By</p>
+                                        <p className="text-white font-bold text-lg leading-none">{creator.name}</p>
+                                        <p className="text-sm text-slate-400 mt-1">{creator.department} • {creator.email}</p>
+                                    </div>
+                                    <div className="ml-auto">
+                                        <a href={`mailto:${creator.email}`} className="p-2 bg-slate-700 rounded-lg hover:bg-primary-600 transition-colors inline-block text-white"><Icon name="mail" size={18} /></a>
+                                    </div>
+                                </div>
+                            )}
+
+                            {!isNew && isAdmin && (
+                                <div className="mb-6 p-4 rounded-xl bg-primary-900/20 border border-primary-500/20 flex items-center justify-between">
+                                    <span className="text-sm text-primary-200 font-medium">Current Status</span>
+                                    <select value={form.status} onChange={e => { setForm({...form, status: e.target.value}); actions.updateStatus(ticket.id, e.target.value); }} className="bg-slate-900 border border-slate-700 text-white text-sm rounded-lg px-3 py-1 outline-none focus:border-primary-500">
+                                        <option>Pending</option><option>In Progress</option><option>Resolved</option>
+                                    </select>
+                                </div>
+                            )}
+
+                            <form onSubmit={handleSubmit} className="space-y-5">
+                                <div><label className="text-xs text-slate-400 uppercase font-semibold ml-1">Subject</label><input type="text" disabled={!canEdit} value={form.title} onChange={e => setForm({...form, title: e.target.value})} className="glass-input w-full px-4 py-3 rounded-xl mt-1 disabled:opacity-50" required /></div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div><label className="text-xs text-slate-400 uppercase font-semibold ml-1">Category</label><select disabled={!canEdit} value={form.category} onChange={e => setForm({...form, category: e.target.value})} className="glass-input w-full px-4 py-3 rounded-xl mt-1 disabled:opacity-50"><option>Hardware</option><option>Software</option><option>Network</option></select></div>
+                                    <div><label className="text-xs text-slate-400 uppercase font-semibold ml-1">Priority</label><select disabled={!canEdit} value={form.priority} onChange={e => setForm({...form, priority: e.target.value})} className="glass-input w-full px-4 py-3 rounded-xl mt-1 disabled:opacity-50"><option>Low</option><option>Medium</option><option>Critical</option></select></div>
+                                </div>
+                                <div><label className="text-xs text-slate-400 uppercase font-semibold ml-1">Description</label><textarea rows="4" disabled={!canEdit} value={form.description} onChange={e => setForm({...form, description: e.target.value})} className="glass-input w-full px-4 py-3 rounded-xl mt-1 disabled:opacity-50" required></textarea></div>
+                                <div className="flex justify-end gap-3 pt-4">
+                                    {!isNew && !editMode && (isAdmin || isOwner) && <button type="button" onClick={() => setEditMode(true)} className="px-4 py-2 rounded-xl border border-slate-600 text-slate-300 hover:bg-slate-700">Edit Details</button>}
+                                    {(isNew || editMode) && <button type="submit" className="px-6 py-2 rounded-xl bg-primary-600 text-white font-bold hover:bg-primary-500 shadow-lg">{isNew ? 'Create Ticket' : 'Save Changes'}</button>}
+                                </div>
+                            </form>
+                        </div>
+                    </motion.div>
+                </div>
+            );
+        };
+
+        const App = () => { const { user, toast } = useContext(AppContext); return (<><AnimatePresence>{toast && <Toast message={toast.msg} type={toast.type} />}</AnimatePresence>{!user ? <AuthPage /> : <Dashboard />}</>); };
+        ReactDOM.render(<AppProvider><App /></AppProvider>, document.getElementById('root'));
+    </script>
+</body>
+</html>
